@@ -1,9 +1,10 @@
 # Managed by npm-package-tools; changes are overwritten by bin/sync. https://github.com/trunkcode/npm-package-tools
 #
-# Publishes to npm when a GitHub release is published, with trusted publishing
-# (no token) and provenance. Set up the trusted publisher on npmjs.com with this
-# workflow file (release.yml) and the `npm` environment. Pre-releases publish
-# under the `next` dist-tag. A dry run checks everything but publishes nothing.
+# Stages the package on npm when a GitHub release is published, with trusted
+# publishing (no token). It goes live once a maintainer approves it on npmjs.com
+# with 2FA. Set up the trusted publisher with this workflow file (release.yml),
+# the `npm` environment, and both allowed actions unticked. Pre-releases use the
+# `next` dist-tag. A dry run checks everything but stages nothing.
 name: Release
 
 on:
@@ -58,15 +59,15 @@ jobs:
           node-version: 24.x
           registry-url: https://registry.npmjs.org
 
-      # Trusted publishing needs npm 11.5.1 or newer.
+      # Staged publishing needs npm 11.15.0 or newer.
       - name: Update npm
         run: |
-          if ! node -e "const [a, b, c] = process.argv[1].split('.').map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)" "$(npm --version)"; then
+          if ! node -e "const [a, b] = process.argv[1].split('.').map(Number); process.exit(a > 11 || (a === 11 && b >= 15) ? 0 : 1)" "$(npm --version)"; then
             npm install -g npm@11
           fi
           npm --version
 
-      # Stops if package.json disagrees with the tag, or the version is already on npm.
+      # Stops if package.json disagrees with the tag. A version already on npm is skipped, except in a dry run.
       - name: Check the version
         id: version
         run: |
@@ -80,9 +81,14 @@ jobs:
             echo "::error::Publishing needs a release tag."
             exit 1
           fi
+          { echo "name=$name"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
           if npm view "$name@$version" version > /dev/null 2>&1; then
-            echo "$name@$version is already on npm; nothing to publish."
-            echo "published=true" >> "$GITHUB_OUTPUT"
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "$name@$version is already on npm; the dry run checks it anyway."
+            else
+              echo "$name@$version is already on npm; nothing to publish."
+              echo "published=true" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "$name@$version is new."
           fi
@@ -95,11 +101,20 @@ jobs:
         if: steps.version.outputs.published != 'true'
         run: npm test --if-present
 
-      - name: Publish
-        if: steps.version.outputs.published != 'true'
+      - name: Check the package (dry run)
+        if: steps.version.outputs.published != 'true' && env.DRY_RUN == 'true'
+        run: npm publish --dry-run --access public --tag "$DIST_TAG"
+
+      # Not public until a maintainer approves it.
+      - name: Stage on npm
+        if: steps.version.outputs.published != 'true' && env.DRY_RUN != 'true'
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          args=( --access public --tag "$DIST_TAG" )
-          if [ "$DRY_RUN" = "true" ]; then
-            args+=( --dry-run )
-          fi
-          npm publish "${args[@]}"
+          npm stage publish --access public --tag "$DIST_TAG"
+          {
+            echo "### $NAME@$VERSION is staged on npm"
+            echo
+            echo "It goes live once approved with 2FA: open [$NAME](https://www.npmjs.com/package/$NAME) > Staged Packages > Approve, or run \`npm stage list $NAME\` then \`npm stage approve <stage-id>\`."
+          } >> "$GITHUB_STEP_SUMMARY"
