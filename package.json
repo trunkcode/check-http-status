@@ -44,7 +44,7 @@
 		"301",
 		"404"
 	],
-	"author": "TrunkCode <support@trunkcode.com> (https://www.trunkcode.com/)",
+	"author": "TrunkCode (https://www.trunkcode.com/)",
 	"license": "MIT",
 	"bugs": {
 		"url": "https://github.com/trunkcode/check-http-status/issues"
