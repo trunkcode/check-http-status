@@ -1,5 +1,12 @@
 # check-http-status changelog
 
+## 2.2.2 - Dec 9, 2026
+
+### Changed
+
+- Published from GitHub Actions with npm trusted publishing, so each version carries a provenance statement linking it to the commit it was built from
+- The package author is listed without an email address
+
 ## 2.2.1 - Oct 20, 2026
 
 ### Fixed
