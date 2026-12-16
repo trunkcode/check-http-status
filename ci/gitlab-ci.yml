@@ -1,0 +1,25 @@
+# Check a website for broken links in GitLab CI.
+# Copy this job into your .gitlab-ci.yml and change SITE_URL.
+# The job fails if broken links (4xx, 5xx or errors) are found. The Excel and
+# HTML reports are kept as job artifacts either way.
+check-links:
+  image:
+    name: ghcr.io/trunkcode/check-http-status:latest
+    # GitLab runs the job's script in a shell, so clear the image's entrypoint.
+    entrypoint: [""]
+  variables:
+    SITE_URL: https://www.example.com
+  script:
+    - mkdir -p reports
+    - check-http-status crawl "$SITE_URL" --fail -o reports/link-report.xlsx -o reports/link-report.html
+  artifacts:
+    when: always
+    expose_as: Link report
+    paths:
+      - reports/
+    expire_in: 30 days
+  # Run it on a schedule (Build > Pipeline schedules), by hand, or on the default branch.
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
