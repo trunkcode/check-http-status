@@ -1,5 +1,11 @@
 # check-http-status changelog
 
+## 2.3.0 - Dec 16, 2026
+
+### New
+
+- CI test reports: `-o link-report.xml` saves JUnit XML and `-o gl-code-quality-report.json` saves a GitLab Code Quality report (`junit` and `codequality` formats). Broken links show up as failed tests or Code Quality issues, with the pages they were found on
+
 ## 2.2.2 - Dec 9, 2026
 
 ### Changed

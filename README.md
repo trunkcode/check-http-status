@@ -38,7 +38,7 @@ only reachable over a VPN.
 - **Polite and resilient:** retries temporary errors (honouring `Retry-After`), with an optional delay between requests, a custom User-Agent and optional robots.txt support.
 - **Config file** shared by the CLI, the GitHub Action and your own apps, with a JSON Schema for editor autocomplete.
 - **TypeScript** type definitions included.
-- **CI friendly:** `--fail` exits with code 1 when broken links are found.
+- **CI friendly:** `--fail` exits with code 1 when broken links are found, and JUnit and GitLab Code Quality reports show them in your CI.
 
 ## Installation
 
@@ -98,6 +98,33 @@ Example output:
 ```
 
 Run `check-http-status --help` for every option.
+
+#### Test reports for CI
+
+Save a JUnit or GitLab Code Quality report, and your CI shows the broken links
+next to the job, not only in its log.
+
+```bash
+# JUnit XML (.xml): GitLab, Bitbucket, Jenkins, Azure Pipelines, CircleCI
+check-http-status https://www.example.com --fail -o link-report.xml
+
+# GitLab Code Quality (a .json name with "code-quality" in it)
+check-http-status https://www.example.com --fail -o gl-code-quality-report.json
+```
+
+- **JUnit:** one test per URL, in an *Internal links* and an *External links* suite. Broken links (4xx, 5xx and errors) fail, with the pages they were found on. Blocked and unchecked URLs are skipped. Redirects pass.
+- **Code Quality:** one issue per broken link and page it was found on. 4xx links are `major` and 5xx and errors are `critical`. Redirects aren't listed.
+- **Config file and Node.js:** use the `junit` and `codequality` formats.
+
+In GitLab, add the files to the job's `artifacts:reports`:
+
+```yaml
+artifacts:
+  when: always
+  reports:
+    junit: link-report.xml
+    codequality: gl-code-quality-report.json
+```
 
 ### Node.js
 
@@ -176,7 +203,7 @@ checkHttpStatus({
 | `userAgent` | String | identifies check-http-status | User-Agent header. |
 | `maxRedirects` | Number | `10` | Redirects to follow per URL. |
 | `skip200` | Boolean | `false` | Leave 200 URLs out of the console output and the URL sheet/CSV (v1 behaviour). By default reports contain every URL. |
-| `export` | Object / Array | | `{ format, location }` or `{ format, file }`. Formats: `xlsx`, `csv`, `json`, `html`. |
+| `export` | Object / Array | | `{ format, location }` or `{ format, file }`. Formats: `xlsx`, `csv`, `json`, `html`, and `junit` and `codequality` for [CI](#test-reports-for-ci). |
 | `options.auth` | Object | | `{ username, password }` for HTTP Basic auth. Only sent to the crawled/checked hosts. |
 | `options.headers` | Object | | Extra request headers. |
 | `options.timeout` | Number | `15000` | Timeout per request in milliseconds. |

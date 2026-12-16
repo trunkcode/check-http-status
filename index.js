@@ -14,8 +14,12 @@ const { createRequester } = require('./lib/request');
 const { createRobots } = require('./lib/robots');
 const { findConfig, loadConfig } = require('./lib/config');
 const { renderHtml, writeHtml } = require('./lib/report/html');
+const { writeCodeQuality, writeJunit } = require('./lib/report/ci');
 
-const EXPORT_FORMATS = ['xlsx', 'csv', 'json', 'html'];
+const EXPORT_FORMATS = ['xlsx', 'csv', 'json', 'html', 'junit', 'codequality'];
+// Uploaded by default; CI reports are only uploaded when listed in `formats`.
+const UPLOAD_FORMATS = ['xlsx', 'csv', 'json', 'html'];
+const EXTENSIONS = { 'codequality': 'codequality.json', 'junit': 'xml' };
 const CLOUD_SERVICES = {
   'googleDrive': { 'label': 'Google Drive', 'resolveCredentials': googleDrive.resolveCredentials, 'upload': googleDrive.uploadToDrive },
   'oneDrive': { 'label': 'OneDrive', 'resolveCredentials': oneDrive.resolveCredentials, 'upload': oneDrive.uploadToOneDrive }
@@ -111,7 +115,7 @@ function normalizeConfig(config) {
         throw new Error(`Export location does not exist: ${details.location}`);
       }
 
-      file = path.join(details.location, `httpstatuschecker-results-${Math.floor(Date.now() / 1000)}.${format}`);
+      file = path.join(details.location, `httpstatuschecker-results-${Math.floor(Date.now() / 1000)}.${EXTENSIONS[format] || format}`);
     }
 
     return { file, format };
@@ -166,7 +170,7 @@ async function uploadReports(settings, report, log) {
 
   for (const { key, options } of settings.cloud) {
     const service = CLOUD_SERVICES[key];
-    const formats = options.formats ? toArray(options.formats) : EXPORT_FORMATS;
+    const formats = options.formats ? toArray(options.formats) : UPLOAD_FORMATS;
     const files = settings.export.filter((entry) => formats.includes(entry.format));
 
     try {
@@ -287,6 +291,10 @@ async function writeReport(report, file, format, options = {}) {
     await fs.promises.writeFile(file, JSON.stringify(report, null, 2));
   } else if (format === 'html') {
     await writeHtml(report, file);
+  } else if (format === 'junit') {
+    await writeJunit(report, file, options);
+  } else if (format === 'codequality') {
+    await writeCodeQuality(report, file);
   } else {
     throw new Error(`Unsupported export format "${format}". Use one of: ${EXPORT_FORMATS.join(', ')}.`);
   }
