@@ -126,6 +126,50 @@ artifacts:
     codequality: gl-code-quality-report.json
 ```
 
+### Docker
+
+No Node.js? Run the Docker image instead. It works on amd64 and arm64.
+
+```bash
+docker run --rm ghcr.io/trunkcode/check-http-status https://www.example.com
+
+# Save reports to the current folder
+docker run --rm -v "$PWD:/work" ghcr.io/trunkcode/check-http-status \
+  crawl example.com -o report.xlsx -o report.html
+```
+
+- **Tags:** `latest` and each version, such as `2.2.3`.
+- **Arguments:** everything after the image name goes to `check-http-status`, so every option above works.
+- **Reports:** the working folder is `/work`. On Linux, add `--user "$(id -u):$(id -g)"` so the reports belong to you.
+- **Config file:** a `check-http-status.config.json` in the mounted folder is used, as on your own machine.
+
+#### GitLab CI and Bitbucket Pipelines
+
+Copy a ready-made job and change the URL:
+
+- GitLab CI: [`ci/gitlab-ci.yml`](ci/gitlab-ci.yml)
+- Bitbucket Pipelines: [`ci/bitbucket-pipelines.yml`](ci/bitbucket-pipelines.yml)
+
+Both run the Docker image, fail the job when broken links are found, list them in the pipeline's Tests tab ([JUnit](#test-reports-for-ci)), and keep the Excel and HTML reports as artifacts. The GitLab job also adds them to the merge request's Code Quality widget.
+
+```yaml
+# .gitlab-ci.yml
+check-links:
+  image:
+    name: ghcr.io/trunkcode/check-http-status:latest
+    entrypoint: [""]
+  script:
+    - mkdir -p reports
+    - check-http-status crawl https://www.example.com --fail -o reports/link-report.xlsx -o reports/link-report.html
+  artifacts:
+    when: always
+    paths:
+      - reports/
+```
+
+Run it on a schedule to catch new broken links. GitHub users can use the
+[GitHub Action](https://github.com/trunkcode/check-http-status-action) instead.
+
 ### Node.js
 
 ```js
