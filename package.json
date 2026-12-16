@@ -1,6 +1,6 @@
 {
 	"name": "check-http-status",
-	"description": "Crawl a website or check a list of URLs: HTTP status codes, redirect chains, broken links and the pages they were found on. Export to Excel, CSV, JSON or an HTML report.",
+	"description": "Crawl a website or check a list of URLs for HTTP status codes, redirect chains and broken links. Export to Excel, CSV, JSON or an HTML report.",
 	"version": "2.2.2",
 	"main": "index.js",
 	"types": "index.d.ts",
