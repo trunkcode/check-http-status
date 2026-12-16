@@ -65,7 +65,10 @@ Requests
 
 Output
   -o, --output <file>      Save a report; format from the extension:
-                           .xlsx, .csv, .json or .html (repeatable)
+                           .xlsx, .csv, .json or .html (repeatable).
+                           For CI: .xml saves JUnit XML, and a .json name with
+                           "code-quality" in it (gl-code-quality-report.json)
+                           saves a GitLab Code Quality report
       --issues-only        Leave 200 OK URLs out of the terminal output and reports
                            (the terminal shows issues only for "crawl" by default;
                            saved reports always list every URL unless this is set)
@@ -118,6 +121,20 @@ Examples
   check-http-status https://www.example.com --drive --public
   check-http-status https://www.example.com -o report.xlsx --onedrive --onedrive-folder Reports
 `;
+
+// The format comes from the file name: .xml is JUnit, and a .json name that
+// mentions code quality (gl-code-quality-report.json) is GitLab Code Quality.
+function reportFormat(file) {
+  const name = path.basename(file).toLowerCase();
+  const ext = path.extname(name).slice(1);
+  if (ext === 'xml') {
+    return 'junit';
+  } else if (ext === 'json' && /code-?quality/.test(name)) {
+    return 'codequality';
+  }
+
+  return ['xlsx', 'csv', 'json', 'html'].includes(ext) ? ext : null;
+}
 
 function fail(message) {
   console.error(`Error: ${message}\nRun "check-http-status --help" for usage.`);
@@ -290,9 +307,9 @@ async function main() {
   }
 
   const exportList = (values.output || []).map((file) => {
-    const format = path.extname(file).slice(1).toLowerCase();
-    if (!['xlsx', 'csv', 'json', 'html'].includes(format)) {
-      fail(`Unknown report format for "${file}". Use .xlsx, .csv, .json or .html.`);
+    const format = reportFormat(file);
+    if (!format) {
+      fail(`Unknown report format for "${file}". Use .xlsx, .csv, .json, .html, .xml (JUnit) or a .json name with "code-quality" in it.`);
     }
 
     return { 'file': path.resolve(file), format };

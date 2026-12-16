@@ -1,7 +1,8 @@
 # Check a website for broken links in Bitbucket Pipelines.
 # Copy this into your bitbucket-pipelines.yml and change SITE_URL.
-# The step fails if broken links (4xx, 5xx or errors) are found. The Excel and
-# HTML reports are kept as artifacts either way.
+# The step fails if broken links (4xx, 5xx or errors) are found. They show up
+# in the step's Tests tab (Bitbucket reads JUnit files in test-results/), and
+# the Excel and HTML reports are kept as artifacts either way.
 image:
   name: ghcr.io/trunkcode/check-http-status:latest
   # The clone folder belongs to root, so run as root to save the reports there.
@@ -13,8 +14,8 @@ definitions:
         name: Check links
         script:
           - export SITE_URL=https://www.example.com
-          - mkdir -p reports
-          - check-http-status crawl "$SITE_URL" --fail -o reports/link-report.xlsx -o reports/link-report.html
+          - mkdir -p reports test-results
+          - check-http-status crawl "$SITE_URL" --fail -o reports/link-report.xlsx -o reports/link-report.html -o test-results/link-report.xml
         artifacts:
           - reports/**
 

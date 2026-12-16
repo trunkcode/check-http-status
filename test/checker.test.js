@@ -357,6 +357,87 @@ describe('exports', () => {
     assert.strictEqual(row.foundOnCount, 2000);
   });
 
+  test('JUnit report fails broken links and skips blocked URLs', () => {
+    const { renderJunit } = require('../lib/report/ci');
+    const report = {
+      'results': [
+        { 'category': 'OK', 'foundOn': [], 'responseTime': 120, 'type': 'internal', 'url': 'https://example.com/' },
+        { 'category': 'Not Found', 'foundOn': [{ 'anchors': ['Old & "news"'], 'kind': 'link', 'page': 'https://example.com/' }], 'responseTime': 80, 'status': 404, 'statusText': 'Not Found', 'type': 'internal', 'url': 'https://example.com/old?a=1&b=<2>' },
+        { 'category': 'Redirect', 'foundOn': [], 'redirectTo': 'https://example.com/new', 'status': 301, 'type': 'internal', 'url': 'https://example.com/moved' },
+        { 'category': 'Blocked', 'foundOn': [], 'note': 'Cloudflare challenge', 'status': 403, 'type': 'external', 'url': 'https://partner.example/' },
+        { 'category': 'Error', 'error': 'ECONNREFUSED\u0001', 'foundOn': [], 'type': 'external', 'url': 'https://down.example/' }
+      ],
+      'summary': { 'elapsed': 2500 }
+    };
+
+    const xml = renderJunit(report);
+    assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<testsuites name="check-http-status" tests="5" failures="2" errors="0" skipped="1" time="2.500">/);
+    assert.match(xml, /<testsuite name="Internal links" tests="3" failures="1"/);
+    assert.match(xml, /<testsuite name="External links" tests="2" failures="1" errors="0" skipped="1"/);
+    assert.ok(xml.includes('name="https://example.com/old?a=1&amp;b=&lt;2&gt;"'), 'URLs are escaped');
+    assert.ok(xml.includes('<failure message="404 Not Found" type="Not Found">'));
+    assert.ok(xml.includes('Found on:\n  https://example.com/ (&quot;Old &amp; &quot;news&quot;&quot;)'));
+    assert.ok(xml.includes('<skipped message="Cloudflare challenge"/>'));
+    assert.ok(!xml.includes('\u0001'), 'control characters are removed');
+    assert.ok(/<testcase classname="check-http-status.internal" name="https:\/\/example.com\/moved" time="0.000"\/>/.test(xml), 'redirects pass');
+
+    const issuesOnly = renderJunit(report, { 'skip200': true });
+    assert.match(issuesOnly, /tests="4"/);
+  });
+
+  test('Code Quality report lists each broken link once per page it was found on', () => {
+    const { renderCodeQuality } = require('../lib/report/ci');
+    const issues = JSON.parse(renderCodeQuality({
+      'results': [
+        { 'category': 'OK', 'foundOn': [], 'type': 'internal', 'url': 'https://example.com/' },
+        { 'category': 'Redirect', 'foundOn': [], 'status': 301, 'type': 'internal', 'url': 'https://example.com/moved' },
+        {
+          'category': 'Server Error',
+          'foundOn': [
+            { 'anchors': ['Stoves'], 'kind': 'link', 'page': 'https://example.com/products/' },
+            { 'anchors': [], 'kind': 'link', 'page': 'https://example.com/blog/' }
+          ],
+          'status': 500,
+          'statusText': 'Internal Server Error',
+          'type': 'internal',
+          'url': 'https://example.com/stoves'
+        },
+        { 'category': 'Not Found', 'foundOn': [], 'status': 404, 'statusText': 'Not Found', 'type': 'internal', 'url': 'https://example.com/listed' }
+      ],
+      'summary': {}
+    }));
+
+    assert.strictEqual(issues.length, 3);
+    assert.deepStrictEqual(issues[0], {
+      'categories': ['Bug Risk'],
+      'check_name': 'broken-link',
+      'description': 'Broken link (404 Not Found): https://example.com/listed',
+      'fingerprint': issues[0].fingerprint,
+      'location': { 'lines': { 'begin': 1 }, 'path': 'https://example.com/listed' },
+      'severity': 'major',
+      'type': 'issue'
+    });
+    assert.strictEqual(issues[1].description, 'Broken link (500 Internal Server Error): https://example.com/stoves on https://example.com/products/ ("Stoves")');
+    assert.strictEqual(issues[1].severity, 'critical');
+    assert.strictEqual(issues[2].location.path, 'https://example.com/blog/');
+    assert.match(issues[0].fingerprint, /^[0-9a-f]{64}$/);
+    assert.strictEqual(new Set(issues.map((issue) => issue.fingerprint)).size, 3, 'fingerprints are unique');
+  });
+
+  test('CI formats get their own extension in an export location', async () => {
+    const folder = fs.mkdtempSync(path.join(tmp, 'ci-'));
+    await checkHttpStatus({
+      'export': [{ 'format': 'junit', 'location': folder }, { 'format': 'codequality', 'location': folder }],
+      'silent': true,
+      'urls': [site.origin + '/privacy']
+    });
+
+    const files = fs.readdirSync(folder).sort();
+    assert.strictEqual(files.length, 2);
+    assert.ok(files[0].endsWith('.codequality.json'));
+    assert.ok(files[1].endsWith('.xml'));
+  });
+
   test('HTML report escapes data so it cannot break out of the script tag', () => {
     const { renderHtml } = require('../index');
     const html = renderHtml({ 'results': [{ 'title': '</script><script>alert(1)</script>' }], 'summary': {} });
@@ -436,6 +517,26 @@ describe('CLI', () => {
     assert.strictEqual(code, 0);
     assert.match(stdout, /^200 /m);
     assert.match(stdout, /^404 /m);
+  });
+
+  test('saves JUnit and Code Quality reports for CI', async () => {
+    const junit = path.join(tmp, 'links.xml');
+    const quality = path.join(tmp, 'gl-code-quality-report.json');
+    const plain = path.join(tmp, 'plain.json');
+    const { code } = await run([site.origin, '-q', '--no-external', '--fail', '-o', junit, '-o', quality, '-o', plain]);
+    assert.strictEqual(code, 1);
+
+    const xml = fs.readFileSync(junit, 'utf8');
+    assert.match(xml, /<testsuites name="check-http-status"/);
+    assert.ok(xml.includes(`name="${site.origin}/blog/2019/old-news"`));
+    assert.ok(xml.includes('<failure message="410'));
+
+    const issues = JSON.parse(fs.readFileSync(quality, 'utf8'));
+    assert.ok(Array.isArray(issues));
+    assert.ok(issues.some((issue) => issue.description.includes('/blog/2019/old-news') && issue.location.path === site.origin + '/blog/'));
+    assert.ok(issues.every((issue) => !issue.description.includes('/summer-sale')), 'redirects are not issues');
+
+    assert.ok(Array.isArray(JSON.parse(fs.readFileSync(plain, 'utf8')).results), 'other .json names are still JSON reports');
   });
 
   test('rejects unknown output formats', async () => {
