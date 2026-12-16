@@ -1,0 +1,10 @@
+# Only the files the image needs; see the COPY lines in Dockerfile.
+**
+!package.json
+!package-lock.json
+!LICENSE
+!index.js
+!index.d.ts
+!schema.json
+!bin/**
+!lib/**
