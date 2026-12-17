@@ -1,0 +1,30 @@
+# Check a website for broken links in CircleCI.
+# Copy this into your .circleci/config.yml and change SITE_URL.
+# The job fails if broken links (4xx, 5xx or errors) are found. They show up in
+# the job's Tests tab, and the Excel and HTML reports are kept as artifacts
+# either way.
+version: 2.1
+
+jobs:
+  check-links:
+    docker:
+      - image: ghcr.io/trunkcode/check-http-status:latest
+        # CircleCI runs the steps in a shell, so replace the image's entrypoint.
+        entrypoint: /bin/sh
+    environment:
+      SITE_URL: https://www.example.com
+    steps:
+      - run: mkdir -p reports test-results
+      - run:
+          name: Check links
+          command: check-http-status crawl "$SITE_URL" --fail -o reports/link-report.xlsx -o reports/link-report.html -o test-results/link-report.xml
+      - store_test_results:
+          path: test-results
+      - store_artifacts:
+          path: reports
+
+# Run it on a schedule: Project Settings > Triggers.
+workflows:
+  check-links:
+    jobs:
+      - check-links
