@@ -79,7 +79,9 @@ jobs:
             --pattern "circleci-cli_${VERSION}_linux_amd64.tar.gz" --pattern "circleci-cli_${VERSION}_checksums.txt"
           (cd "$dir" && grep "_linux_amd64.tar.gz" "circleci-cli_${VERSION}_checksums.txt" | sha256sum -c -)
           tar -xzf "$dir/circleci-cli_${VERSION}_linux_amd64.tar.gz" -C "$dir"
-          dirname "$(find "$dir" -type f -name circleci | head -1)" >> "$GITHUB_PATH"
+          cli=$(find "$dir" -type f -name circleci -perm -u+x -not -path '*/share/*' | head -1)
+          "$cli" version
+          dirname "$cli" >> "$GITHUB_PATH"
 
       - name: Set up Java
         if: matrix.example == 'jenkins'
