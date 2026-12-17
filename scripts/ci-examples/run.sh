@@ -98,7 +98,9 @@ def job = Jenkins.get().createProject(WorkflowJob, 'check-links')
 job.definition = new CpsFlowDefinition(new File('$work/Jenkinsfile').text, true)
 job.scheduleBuild2(0)
 GROOVY
-    java -Djenkins.install.runSetupWizard=false -jar "$JENKINS_WAR" --httpPort=8081 --httpListenAddress=127.0.0.1 > jenkins.log 2>&1 &
+    # Jenkins passes its own environment to the container, so keep the test's
+    # SITE_URL out of it: the Jenkinsfile sets its own.
+    env -u SITE_URL java -Djenkins.install.runSetupWizard=false -jar "$JENKINS_WAR" --httpPort=8081 --httpListenAddress=127.0.0.1 > jenkins.log 2>&1 &
     jenkins=$!
     trap 'kill $jenkins 2>/dev/null || true' EXIT
 

@@ -73,7 +73,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download --repo CircleCI-Public/circleci-cli --pattern '*_linux_amd64.tar.gz' --dir "$RUNNER_TEMP/circleci"
-          tar -xzf "$RUNNER_TEMP"/circleci/*.tar.gz -C "$RUNNER_TEMP/circleci" --strip-components 1
+          tar -xzf "$RUNNER_TEMP"/circleci/*.tar.gz -C "$RUNNER_TEMP/circleci"
           echo "$RUNNER_TEMP/circleci" >> "$GITHUB_PATH"
 
       - name: Set up Java
