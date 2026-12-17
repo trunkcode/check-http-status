@@ -73,6 +73,7 @@ case $example in
 
   circleci)
     copy circleci-config.yml config.yml
+    circleci version
     circleci config validate config.yml
     mkdir -p project
     chmod 777 project

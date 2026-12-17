@@ -67,14 +67,19 @@ jobs:
         if: matrix.example == 'gitlab'
         run: npm install -g gitlab-ci-local
 
+      # CLI 1.x dropped `circleci local execute`; 0.1.47860 is the last release with it.
       - name: Install the CircleCI CLI
         if: matrix.example == 'circleci'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: 0.1.47860
         run: |
-          gh release download --repo CircleCI-Public/circleci-cli --pattern '*_linux_amd64.tar.gz' --dir "$RUNNER_TEMP/circleci"
-          tar -xzf "$RUNNER_TEMP"/circleci/*.tar.gz -C "$RUNNER_TEMP/circleci"
-          echo "$RUNNER_TEMP/circleci" >> "$GITHUB_PATH"
+          dir="$RUNNER_TEMP/circleci"
+          gh release download "v$VERSION" --repo CircleCI-Public/circleci-cli --dir "$dir" \
+            --pattern "circleci-cli_${VERSION}_linux_amd64.tar.gz" --pattern "circleci-cli_${VERSION}_checksums.txt"
+          (cd "$dir" && grep "_linux_amd64.tar.gz" "circleci-cli_${VERSION}_checksums.txt" | sha256sum -c -)
+          tar -xzf "$dir/circleci-cli_${VERSION}_linux_amd64.tar.gz" -C "$dir"
+          dirname "$(find "$dir" -type f -name circleci | head -1)" >> "$GITHUB_PATH"
 
       - name: Set up Java
         if: matrix.example == 'jenkins'
