@@ -27,7 +27,7 @@ expect_failure() {
     echo "::error::The $example example passed, but the test site has broken links."
     exit 1
   fi
-  echo "The $example example failed on the broken links, as expected."
+  echo "The $example example failed, as expected. Checking that it failed on the broken links."
 }
 
 rm -rf "$work"
@@ -75,6 +75,13 @@ case $example in
     copy circleci-config.yml config.yml
     circleci version
     circleci config validate config.yml
+    # The local runner always pulls the image, so serve this commit's image
+    # from a registry on the runner instead of GHCR.
+    docker run -d --rm --name ci-examples-registry -p 127.0.0.1:5000:5000 registry:2 > /dev/null
+    trap 'docker stop ci-examples-registry > /dev/null 2>&1 || true' EXIT
+    docker tag ghcr.io/trunkcode/check-http-status:latest localhost:5000/check-http-status:latest
+    for _ in $(seq 1 10); do docker push -q localhost:5000/check-http-status:latest && break; sleep 1; done
+    sed -i 's#ghcr.io/trunkcode/check-http-status:latest#localhost:5000/check-http-status:latest#' config.yml
     mkdir -p project
     chmod 777 project
     expect_failure circleci local execute check-links --config config.yml --volume "$work/project:/home/node/project"
@@ -117,7 +124,7 @@ GROOVY
       echo "::error::The Jenkins build ended with '${result:-no result}', not FAILURE."
       exit 1
     fi
-    echo "The jenkins example failed on the broken links, as expected."
+    echo "The jenkins example failed, as expected. Checking that it failed on the broken links."
 
     failed=$(curl -fs "$build/testReport/api/json" | jq '.failCount')
     if [ "$failed" != "2" ]; then
