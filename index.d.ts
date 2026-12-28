@@ -7,7 +7,8 @@ declare namespace checkHttpStatus {
   /** What happened to a URL: crawled, checked, excluded, external, asset, skipped (limit/depth) or blocked by robots.txt. */
   type Scope = 'crawl' | 'list' | 'excluded' | 'external' | 'asset' | 'limit' | 'depth' | 'robots';
 
-  type ExportFormat = 'xlsx' | 'csv' | 'json' | 'html';
+  /** `junit`: JUnit XML. `codequality`: GitLab Code Quality JSON. Both list broken links as failures. */
+  type ExportFormat = 'xlsx' | 'csv' | 'json' | 'html' | 'junit' | 'codequality';
 
   interface ExportOptions {
     /** Report format. Default `xlsx`. */
@@ -59,7 +60,7 @@ declare namespace checkHttpStatus {
     clientId?: string;
     clientSecret?: string;
     refreshToken?: string;
-    /** Which exported formats to upload. Default: all. */
+    /** Which exported formats to upload. Default: xlsx, csv, json and html. */
     formats?: ExportFormat | ExportFormat[];
   }
 
@@ -81,7 +82,7 @@ declare namespace checkHttpStatus {
     refreshToken?: string;
     /** "common" (default), "consumers", "organizations" or a tenant ID. */
     tenant?: string;
-    /** Which exported formats to upload. Default: all. */
+    /** Which exported formats to upload. Default: xlsx, csv, json and html. */
     formats?: ExportFormat | ExportFormat[];
   }
 

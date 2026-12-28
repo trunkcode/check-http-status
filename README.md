@@ -1,12 +1,13 @@
-# check-http-status
+![check-http-status](https://raw.githubusercontent.com/trunkcode/check-http-status/main/.github/assets/banner.png)
 
-[![NPM version][npm-image]][npm-url]
-[![Downloads][downloads-image]][npm-url]
+Crawl a website or check a list of URLs for HTTP status codes, redirect chains and broken links. Export to Excel, CSV, JSON or an HTML report.
+
+[![npm version][npm-image]][npm-url]
 [![CI][ci-image]][ci-url]
+[![License][license-image]][license-url]
+[![Downloads][downloads-image]][npm-url]
 
-Crawl a website or check a list of URLs, and get HTTP status codes, full
-redirect chains, and broken links, along with **the pages each broken link was found on**.
-Export to Excel, CSV, JSON or a shareable, interactive HTML report.
+Every broken link and redirect lists **the pages it was found on**, and the HTML report is shareable and interactive.
 
 **[Website & live demo report →](https://trunkcode.github.io/check-http-status/)**
 
@@ -37,9 +38,9 @@ only reachable over a VPN.
 - **Polite and resilient:** retries temporary errors (honouring `Retry-After`), with an optional delay between requests, a custom User-Agent and optional robots.txt support.
 - **Config file** shared by the CLI, the GitHub Action and your own apps, with a JSON Schema for editor autocomplete.
 - **TypeScript** type definitions included.
-- **CI friendly:** `--fail` exits with code 1 when broken links are found.
+- **CI friendly:** `--fail` exits with code 1 when broken links are found, and JUnit and GitLab Code Quality reports show them in your CI.
 
-## Install
+## Installation
 
 Requires Node.js 18.17 or newer.
 
@@ -52,7 +53,9 @@ npm install -g check-http-status
 npm install check-http-status --save-dev
 ```
 
-## Command line
+## Usage
+
+### Command line
 
 ```bash
 # Crawl a site (the terminal lists issues only; saved reports list every URL)
@@ -96,7 +99,85 @@ Example output:
 
 Run `check-http-status --help` for every option.
 
-## Node.js
+#### Test reports for CI
+
+Save a JUnit or GitLab Code Quality report, and your CI shows the broken links
+next to the job, not only in its log.
+
+```bash
+# JUnit XML (.xml): GitLab, Bitbucket, Jenkins, Azure Pipelines, CircleCI
+check-http-status https://www.example.com --fail -o link-report.xml
+
+# GitLab Code Quality (a .json name with "code-quality" in it)
+check-http-status https://www.example.com --fail -o gl-code-quality-report.json
+```
+
+- **JUnit:** one test per URL, in an *Internal links* and an *External links* suite. Broken links (4xx, 5xx and errors) fail, with the pages they were found on. Blocked and unchecked URLs are skipped. Redirects pass.
+- **Code Quality:** one issue per broken link and page it was found on. 4xx links are `major` and 5xx and errors are `critical`. Redirects aren't listed.
+- **Config file and Node.js:** use the `junit` and `codequality` formats.
+
+In GitLab, add the files to the job's `artifacts:reports`:
+
+```yaml
+artifacts:
+  when: always
+  reports:
+    junit: link-report.xml
+    codequality: gl-code-quality-report.json
+```
+
+### Docker
+
+No Node.js? Run the Docker image instead. It works on amd64 and arm64.
+
+```bash
+docker run --rm ghcr.io/trunkcode/check-http-status https://www.example.com
+
+# Save reports to the current folder
+docker run --rm -v "$PWD:/work" ghcr.io/trunkcode/check-http-status \
+  crawl example.com -o report.xlsx -o report.html
+```
+
+- **Tags:** `latest` and each version, such as `2.2.3`.
+- **Arguments:** everything after the image name goes to `check-http-status`, so every option above works.
+- **Reports:** the working folder is `/work`. On Linux, add `--user "$(id -u):$(id -g)"` so the reports belong to you.
+- **Config file:** a `check-http-status.config.json` in the mounted folder is used, as on your own machine.
+
+#### GitLab, Bitbucket, Jenkins, Azure Pipelines and CircleCI
+
+Copy a ready-made job and change the URL:
+
+| CI | Example | Broken links show up in |
+|---|---|---|
+| GitLab CI | [`ci/gitlab-ci.yml`](ci/gitlab-ci.yml) | Tests tab and the merge request's Code Quality widget |
+| Bitbucket Pipelines | [`ci/bitbucket-pipelines.yml`](ci/bitbucket-pipelines.yml) | Tests tab |
+| Jenkins | [`ci/Jenkinsfile`](ci/Jenkinsfile) | Test Result page |
+| Azure Pipelines | [`ci/azure-pipelines.yml`](ci/azure-pipelines.yml) | Tests tab |
+| CircleCI | [`ci/circleci-config.yml`](ci/circleci-config.yml) | Tests tab |
+
+Each one runs the Docker image, fails the job when broken links are found, saves a [JUnit report](#test-reports-for-ci), and keeps the Excel and HTML reports as artifacts. A workflow in this repo runs every example against a test site on each change.
+
+```yaml
+# .gitlab-ci.yml
+check-links:
+  image:
+    name: ghcr.io/trunkcode/check-http-status:latest
+    entrypoint: [""]
+  script:
+    - mkdir -p reports
+    - check-http-status crawl https://www.example.com --fail -o reports/link-report.xml -o reports/link-report.html
+  artifacts:
+    when: always
+    paths:
+      - reports/
+    reports:
+      junit: reports/link-report.xml
+```
+
+Run it on a schedule to catch new broken links. GitHub users can use the
+[GitHub Action](https://github.com/trunkcode/check-http-status-action) instead.
+
+### Node.js
 
 ```js
 const checkHttpStatus = require('check-http-status');
@@ -124,7 +205,7 @@ for (const result of report.results.filter((r) => r.category === 'Not Found')) {
 }
 ```
 
-### Optional: add a sitemap
+#### Optional: add a sitemap
 
 Sitemaps are never required. Adding one to a crawl also checks sitemap pages that
 nothing links to, and flags them as orphans:
@@ -136,7 +217,7 @@ checkHttpStatus({
 });
 ```
 
-### Check a list of URLs (v1 style)
+#### Check a list of URLs (v1 style)
 
 ```js
 checkHttpStatus({
@@ -150,7 +231,7 @@ checkHttpStatus({
 });
 ```
 
-### Parameters
+#### Parameters
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
@@ -173,7 +254,7 @@ checkHttpStatus({
 | `userAgent` | String | identifies check-http-status | User-Agent header. |
 | `maxRedirects` | Number | `10` | Redirects to follow per URL. |
 | `skip200` | Boolean | `false` | Leave 200 URLs out of the console output and the URL sheet/CSV (v1 behaviour). By default reports contain every URL. |
-| `export` | Object / Array | | `{ format, location }` or `{ format, file }`. Formats: `xlsx`, `csv`, `json`, `html`. |
+| `export` | Object / Array | | `{ format, location }` or `{ format, file }`. Formats: `xlsx`, `csv`, `json`, `html`, and `junit` and `codequality` for [CI](#test-reports-for-ci). |
 | `options.auth` | Object | | `{ username, password }` for HTTP Basic auth. Only sent to the crawled/checked hosts. |
 | `options.headers` | Object | | Extra request headers. |
 | `options.timeout` | Number | `15000` | Timeout per request in milliseconds. |
@@ -190,7 +271,7 @@ Provide at least one of `crawl`, `urls` or `sitemaps`. For a full site audit, `c
 Rules match as a case-insensitive substring (`/docs`), a wildcard
 (`*/products/*`) or a regular expression (`/\/page\/\d+/`).
 
-### TypeScript
+#### TypeScript
 
 Type definitions are included:
 
@@ -201,7 +282,7 @@ const report: checkHttpStatus.Report = await checkHttpStatus({ crawl: 'https://w
 const broken: checkHttpStatus.Result[] = report.results.filter((r) => r.category === 'Not Found');
 ```
 
-### Use it in your own app
+#### Use it in your own app
 
 `signal`, `onResult` and `recheck()` are made for apps built on top of the
 library (like a desktop UI): stop a crawl, show results as they arrive, and
@@ -226,7 +307,7 @@ report = await recheck(report, ['https://www.example.com/old-page']);
 await writeReport(report, 'report.xlsx', 'xlsx');
 ```
 
-### Result
+#### Result
 
 `checkHttpStatus()` resolves to `{ summary, results }`. Each result has:
 
@@ -243,7 +324,7 @@ await writeReport(report, 'report.xlsx', 'xlsx');
 | `assetType`, `alt`, `imageTitle`, `missingAlt` | Assets: `image`, `script`, `stylesheet`, `icon`, `media` or `iframe`. Images: every alt text and `title` used for it, and whether an `<img>` has no `alt` attribute (`alt=""` counts as set). |
 | `contentType`, `responseTime`, `depth`, `inSitemap`, `orphan` | Page details. |
 
-## Config file
+### Config file
 
 Save your settings in **`check-http-status.config.json`**. The CLI picks it up
 from the current folder automatically, or use `--config <file>`. The same file
@@ -284,7 +365,7 @@ const { checkHttpStatus, loadConfig } = require('check-http-status');
 const report = await checkHttpStatus({ ...loadConfig('check-http-status.config.json'), 'silent': true });
 ```
 
-## robots.txt
+### robots.txt
 
 By default every link is checked, which is usually what you want when auditing
 your own site. Add `--respect-robots` (or `"respectRobots": true`) to skip URLs
@@ -296,7 +377,7 @@ that your robots.txt disallows:
 - **Scope:** only the site being crawled is affected. External links are single status checks.
 - **Missing or unreachable robots.txt:** a missing robots.txt (404) allows everything. As RFC 9309 requires, one that can't be fetched (5xx or network error) blocks everything.
 
-## Upload reports to Google Drive
+### Upload reports to Google Drive
 
 Add `--drive` to upload the report when the crawl finishes. Excel and CSV
 reports are converted to **Google Sheets** (use `--no-convert` to keep the
@@ -311,7 +392,7 @@ Files go into a **"HTTP Status Reports"** folder that the tool creates in your
 Drive (rename it with `--drive-folder-name`). By default the tool can only see
 files and folders it created itself, never the rest of your Drive.
 
-### One-time setup (your own Google account)
+#### One-time setup (your own Google account)
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and **enable the Google Drive API**.
 2. Set up the **OAuth consent screen** (External), add your email as a test user, then **publish** the app. While it's in "Testing", Google expires the login after 7 days.
@@ -326,7 +407,7 @@ To upload into **an existing folder of yours**, sign in with
 `drive-login --full-access`, then pass the folder ID from its URL
 (`drive.google.com/drive/folders/<ID>`) with `--drive-folder <ID>`.
 
-### CI / GitHub Actions
+#### CI / GitHub Actions
 
 Either reuse your login: store the contents of the saved
 `google-credentials.json` as a secret named `CHS_GOOGLE_CREDENTIALS`. Or use a
@@ -354,7 +435,7 @@ console.log(report.uploads); // [{ service, name, url, public, id, file }]
 console.log(report.uploadError); // set if the upload failed (the crawl results are still returned)
 ```
 
-### Share with anyone
+#### Share with anyone
 
 Add `--public` (or `'public': true`) to make each uploaded file viewable by
 anyone with the link. The link is printed and returned in `report.uploads`.
@@ -365,7 +446,7 @@ the upload still succeeds and you get an error explaining why.
 check-http-status https://www.example.com --drive --public
 ```
 
-## Upload reports to OneDrive
+### Upload reports to OneDrive
 
 Works with personal OneDrive and OneDrive for work or school. Excel reports open
 directly in Excel for the web.
@@ -378,7 +459,7 @@ check-http-status https://www.example.com -o report.xlsx --onedrive --onedrive-p
 Files go into the app's own folder, **Apps/&lt;your app name&gt;**. The tool can't
 see anything else in your OneDrive.
 
-### One-time setup
+#### One-time setup
 
 1. In the [Microsoft Entra admin center](https://entra.microsoft.com/) (or Azure portal), open **App registrations**, then **New registration**.
    Choose who can sign in: personal accounts, work accounts, or both.
@@ -417,12 +498,29 @@ v1 configs keep working. Changes in v2:
 - Excel/CSV columns changed: one row per URL with its full redirect chain and the pages it was found on, plus Summary, Issues and External Links sheets.
 - `export.location` no longer needs a trailing slash.
 
+## Development
+
+```bash
+npm install
+npm run lint
+npm run test:types
+npm test
+```
+
+Tests run against a small fake website in `test/fixtures/site.js`, so they don't need the network. See [CONTRIBUTING.md](CONTRIBUTING.md) for pull requests.
+
+## Author
+
+[TrunkCode](https://www.trunkcode.com/)
+
 ## License
 
-MIT
+[MIT](LICENSE)
 
-[npm-image]: https://img.shields.io/npm/v/check-http-status.svg
+[npm-image]: https://img.shields.io/npm/v/check-http-status
 [npm-url]: https://www.npmjs.com/package/check-http-status
-[downloads-image]: https://img.shields.io/npm/dt/check-http-status.svg
+[downloads-image]: https://img.shields.io/npm/dm/check-http-status
+[license-image]: https://img.shields.io/npm/l/check-http-status
+[license-url]: https://github.com/trunkcode/check-http-status/blob/main/LICENSE
 [ci-image]: https://github.com/trunkcode/check-http-status/actions/workflows/ci.yml/badge.svg
 [ci-url]: https://github.com/trunkcode/check-http-status/actions/workflows/ci.yml

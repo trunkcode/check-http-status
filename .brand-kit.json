@@ -3,6 +3,7 @@
 	"platform": "npm",
 	"description": "Crawl a website or check a list of URLs for HTTP status codes, redirect chains and broken links. Export to Excel, CSV, JSON or an HTML report.",
 	"tagline": "Find broken links and redirect chains on any site",
+	"accent": "#FDE047",
 	"author": {
 		"name": "TrunkCode",
 		"url": "https://www.trunkcode.com/"
