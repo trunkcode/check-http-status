@@ -6,7 +6,7 @@
 
 - CI test reports: `-o link-report.xml` saves JUnit XML and `-o gl-code-quality-report.json` saves a GitLab Code Quality report (`junit` and `codequality` formats). Broken links show up as failed tests or Code Quality issues, with the pages they were found on
 - Docker image for running the CLI without Node.js: `docker run --rm ghcr.io/trunkcode/check-http-status <url>`, for amd64 and arm64
-- Ready-to-copy GitLab CI and Bitbucket Pipelines jobs in `ci/` that fail on broken links and keep the reports as artifacts
+- Ready-to-copy GitLab CI, Bitbucket Pipelines, Jenkins, Azure Pipelines and CircleCI jobs in `ci/` that fail on broken links and keep the reports as artifacts. A workflow tests each one against a test site
 
 ## 2.2.2 - Dec 9, 2026
 

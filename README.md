@@ -143,14 +143,19 @@ docker run --rm -v "$PWD:/work" ghcr.io/trunkcode/check-http-status \
 - **Reports:** the working folder is `/work`. On Linux, add `--user "$(id -u):$(id -g)"` so the reports belong to you.
 - **Config file:** a `check-http-status.config.json` in the mounted folder is used, as on your own machine.
 
-#### GitLab CI and Bitbucket Pipelines
+#### GitLab, Bitbucket, Jenkins, Azure Pipelines and CircleCI
 
 Copy a ready-made job and change the URL:
 
-- GitLab CI: [`ci/gitlab-ci.yml`](ci/gitlab-ci.yml)
-- Bitbucket Pipelines: [`ci/bitbucket-pipelines.yml`](ci/bitbucket-pipelines.yml)
+| CI | Example | Broken links show up in |
+|---|---|---|
+| GitLab CI | [`ci/gitlab-ci.yml`](ci/gitlab-ci.yml) | Tests tab and the merge request's Code Quality widget |
+| Bitbucket Pipelines | [`ci/bitbucket-pipelines.yml`](ci/bitbucket-pipelines.yml) | Tests tab |
+| Jenkins | [`ci/Jenkinsfile`](ci/Jenkinsfile) | Test Result page |
+| Azure Pipelines | [`ci/azure-pipelines.yml`](ci/azure-pipelines.yml) | Tests tab |
+| CircleCI | [`ci/circleci-config.yml`](ci/circleci-config.yml) | Tests tab |
 
-Both run the Docker image, fail the job when broken links are found, list them in the pipeline's Tests tab ([JUnit](#test-reports-for-ci)), and keep the Excel and HTML reports as artifacts. The GitLab job also adds them to the merge request's Code Quality widget.
+Each one runs the Docker image, fails the job when broken links are found, saves a [JUnit report](#test-reports-for-ci), and keeps the Excel and HTML reports as artifacts. A workflow in this repo runs every example against a test site on each change.
 
 ```yaml
 # .gitlab-ci.yml
@@ -160,11 +165,13 @@ check-links:
     entrypoint: [""]
   script:
     - mkdir -p reports
-    - check-http-status crawl https://www.example.com --fail -o reports/link-report.xlsx -o reports/link-report.html
+    - check-http-status crawl https://www.example.com --fail -o reports/link-report.xml -o reports/link-report.html
   artifacts:
     when: always
     paths:
       - reports/
+    reports:
+      junit: reports/link-report.xml
 ```
 
 Run it on a schedule to catch new broken links. GitHub users can use the
