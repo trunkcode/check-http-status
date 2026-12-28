@@ -1,6 +1,6 @@
 # check-http-status changelog
 
-## 2.3.0 - Dec 16, 2026
+## 2.3.0 - Dec 28, 2026
 
 ### New
 
