@@ -8,6 +8,10 @@
 - Docker image for running the CLI without Node.js: `docker run --rm ghcr.io/trunkcode/check-http-status <url>`, for amd64 and arm64
 - Ready-to-copy GitLab CI, Bitbucket Pipelines, Jenkins, Azure Pipelines and CircleCI jobs in `ci/` that fail on broken links and keep the reports as artifacts. A workflow tests each one against a test site
 
+### Fixed
+
+- Security: this repo and the Docker image use `parse5` 8, `css-what` 8 and `unzipper` 0.12 (used by `cheerio` and `exceljs`), and `undici` 7.30.5. npm doesn't pass `overrides` on to apps, so apps can add the same ones to clear the alerts
+
 ## 2.2.2 - Dec 9, 2026
 
 ### Changed
