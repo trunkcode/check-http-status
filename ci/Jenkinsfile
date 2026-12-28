@@ -1,0 +1,40 @@
+// Check a website for broken links in Jenkins.
+// Needs the Docker Pipeline and JUnit plugins, and Docker on the agent.
+// Copy this into your Jenkinsfile and change SITE_URL.
+// The build fails if broken links (4xx, 5xx or errors) are found. They show up
+// in the build's Test Result page, and the Excel and HTML reports are archived
+// either way.
+pipeline {
+  agent {
+    docker {
+      image 'ghcr.io/trunkcode/check-http-status:latest'
+      // Jenkins runs the steps in a shell, so clear the image's entrypoint.
+      args '--entrypoint='
+    }
+  }
+
+  environment {
+    SITE_URL = 'https://www.example.com'
+  }
+
+  // Run it every night; remove this to run it only by hand.
+  triggers {
+    cron('H 3 * * *')
+  }
+
+  stages {
+    stage('Check links') {
+      steps {
+        sh 'mkdir -p reports'
+        sh 'check-http-status crawl "$SITE_URL" --fail -o reports/link-report.xlsx -o reports/link-report.html -o reports/link-report.xml'
+      }
+    }
+  }
+
+  post {
+    always {
+      junit testResults: 'reports/link-report.xml', allowEmptyResults: true
+      archiveArtifacts artifacts: 'reports/*', allowEmptyArchive: true
+    }
+  }
+}

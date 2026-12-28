@@ -38,7 +38,7 @@ only reachable over a VPN.
 - **Polite and resilient:** retries temporary errors (honouring `Retry-After`), with an optional delay between requests, a custom User-Agent and optional robots.txt support.
 - **Config file** shared by the CLI, the GitHub Action and your own apps, with a JSON Schema for editor autocomplete.
 - **TypeScript** type definitions included.
-- **CI friendly:** `--fail` exits with code 1 when broken links are found.
+- **CI friendly:** `--fail` exits with code 1 when broken links are found, and JUnit and GitLab Code Quality reports show them in your CI.
 
 ## Installation
 
@@ -98,6 +98,84 @@ Example output:
 ```
 
 Run `check-http-status --help` for every option.
+
+#### Test reports for CI
+
+Save a JUnit or GitLab Code Quality report, and your CI shows the broken links
+next to the job, not only in its log.
+
+```bash
+# JUnit XML (.xml): GitLab, Bitbucket, Jenkins, Azure Pipelines, CircleCI
+check-http-status https://www.example.com --fail -o link-report.xml
+
+# GitLab Code Quality (a .json name with "code-quality" in it)
+check-http-status https://www.example.com --fail -o gl-code-quality-report.json
+```
+
+- **JUnit:** one test per URL, in an *Internal links* and an *External links* suite. Broken links (4xx, 5xx and errors) fail, with the pages they were found on. Blocked and unchecked URLs are skipped. Redirects pass.
+- **Code Quality:** one issue per broken link and page it was found on. 4xx links are `major` and 5xx and errors are `critical`. Redirects aren't listed.
+- **Config file and Node.js:** use the `junit` and `codequality` formats.
+
+In GitLab, add the files to the job's `artifacts:reports`:
+
+```yaml
+artifacts:
+  when: always
+  reports:
+    junit: link-report.xml
+    codequality: gl-code-quality-report.json
+```
+
+### Docker
+
+No Node.js? Run the Docker image instead. It works on amd64 and arm64.
+
+```bash
+docker run --rm ghcr.io/trunkcode/check-http-status https://www.example.com
+
+# Save reports to the current folder
+docker run --rm -v "$PWD:/work" ghcr.io/trunkcode/check-http-status \
+  crawl example.com -o report.xlsx -o report.html
+```
+
+- **Tags:** `latest` and each version, such as `2.2.3`.
+- **Arguments:** everything after the image name goes to `check-http-status`, so every option above works.
+- **Reports:** the working folder is `/work`. On Linux, add `--user "$(id -u):$(id -g)"` so the reports belong to you.
+- **Config file:** a `check-http-status.config.json` in the mounted folder is used, as on your own machine.
+
+#### GitLab, Bitbucket, Jenkins, Azure Pipelines and CircleCI
+
+Copy a ready-made job and change the URL:
+
+| CI | Example | Broken links show up in |
+|---|---|---|
+| GitLab CI | [`ci/gitlab-ci.yml`](ci/gitlab-ci.yml) | Tests tab and the merge request's Code Quality widget |
+| Bitbucket Pipelines | [`ci/bitbucket-pipelines.yml`](ci/bitbucket-pipelines.yml) | Tests tab |
+| Jenkins | [`ci/Jenkinsfile`](ci/Jenkinsfile) | Test Result page |
+| Azure Pipelines | [`ci/azure-pipelines.yml`](ci/azure-pipelines.yml) | Tests tab |
+| CircleCI | [`ci/circleci-config.yml`](ci/circleci-config.yml) | Tests tab |
+
+Each one runs the Docker image, fails the job when broken links are found, saves a [JUnit report](#test-reports-for-ci), and keeps the Excel and HTML reports as artifacts. A workflow in this repo runs every example against a test site on each change.
+
+```yaml
+# .gitlab-ci.yml
+check-links:
+  image:
+    name: ghcr.io/trunkcode/check-http-status:latest
+    entrypoint: [""]
+  script:
+    - mkdir -p reports
+    - check-http-status crawl https://www.example.com --fail -o reports/link-report.xml -o reports/link-report.html
+  artifacts:
+    when: always
+    paths:
+      - reports/
+    reports:
+      junit: reports/link-report.xml
+```
+
+Run it on a schedule to catch new broken links. GitHub users can use the
+[GitHub Action](https://github.com/trunkcode/check-http-status-action) instead.
 
 ### Node.js
 
@@ -176,7 +254,7 @@ checkHttpStatus({
 | `userAgent` | String | identifies check-http-status | User-Agent header. |
 | `maxRedirects` | Number | `10` | Redirects to follow per URL. |
 | `skip200` | Boolean | `false` | Leave 200 URLs out of the console output and the URL sheet/CSV (v1 behaviour). By default reports contain every URL. |
-| `export` | Object / Array | | `{ format, location }` or `{ format, file }`. Formats: `xlsx`, `csv`, `json`, `html`. |
+| `export` | Object / Array | | `{ format, location }` or `{ format, file }`. Formats: `xlsx`, `csv`, `json`, `html`, and `junit` and `codequality` for [CI](#test-reports-for-ci). |
 | `options.auth` | Object | | `{ username, password }` for HTTP Basic auth. Only sent to the crawled/checked hosts. |
 | `options.headers` | Object | | Extra request headers. |
 | `options.timeout` | Number | `15000` | Timeout per request in milliseconds. |

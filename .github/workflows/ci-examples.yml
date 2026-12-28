@@ -1,0 +1,105 @@
+# Runs each example in ci/ against a small test site, with the image built
+# from this commit. GitLab, CircleCI and Jenkins run in local runners;
+# Bitbucket and Azure Pipelines have none, so their script steps run as those
+# services run them. See scripts/ci-examples/run.sh.
+name: CI examples
+
+on:
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "ci/**"
+      - "scripts/ci-examples/**"
+      - ".github/workflows/ci-examples.yml"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "bin/**"
+      - "lib/**"
+      - "index.js"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  example:
+    name: ${{ matrix.example }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [ gitlab, bitbucket, azure, circleci, jenkins ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+
+      # The examples use the :latest tag, so this image stands in for it.
+      - name: Build the image
+        run: docker build -t ghcr.io/trunkcode/check-http-status:latest .
+
+      - name: Start the test site
+        run: |
+          node scripts/ci-examples/site.js 8080 > "$RUNNER_TEMP/site.log" 2>&1 &
+          # Containers reach the runner through the Docker bridge.
+          gateway=$(docker network inspect bridge --format '{{ (index .IPAM.Config 0).Gateway }}')
+          echo "SITE_URL=http://$gateway:8080" >> "$GITHUB_ENV"
+          for _ in $(seq 1 20); do curl -fs "http://127.0.0.1:8080/" > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/site.log"
+          exit 1
+
+      - name: Install gitlab-ci-local
+        if: matrix.example == 'gitlab'
+        run: npm install -g gitlab-ci-local
+
+      # CLI 1.x dropped `circleci local execute`; 0.1.47860 is the last release with it.
+      - name: Install the CircleCI CLI
+        if: matrix.example == 'circleci'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: 0.1.47860
+        run: |
+          dir="$RUNNER_TEMP/circleci"
+          gh release download "v$VERSION" --repo CircleCI-Public/circleci-cli --dir "$dir" \
+            --pattern "circleci-cli_${VERSION}_linux_amd64.tar.gz" --pattern "circleci-cli_${VERSION}_checksums.txt"
+          (cd "$dir" && grep "_linux_amd64.tar.gz" "circleci-cli_${VERSION}_checksums.txt" | sha256sum -c -)
+          tar -xzf "$dir/circleci-cli_${VERSION}_linux_amd64.tar.gz" -C "$dir"
+          # The 0.1 binary is named circleci-v0.
+          mkdir -p "$dir/bin"
+          ln -s "$dir/circleci-v0" "$dir/bin/circleci"
+          "$dir/bin/circleci" version
+          echo "$dir/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Java
+        if: matrix.example == 'jenkins'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Download Jenkins
+        if: matrix.example == 'jenkins'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/jenkins.war" https://get.jenkins.io/war-stable/latest/jenkins.war
+          gh release download --repo jenkinsci/plugin-installation-manager-tool --pattern 'jenkins-plugin-manager-*.jar' --output "$RUNNER_TEMP/plugin-manager.jar"
+          { echo "JENKINS_WAR=$RUNNER_TEMP/jenkins.war"; echo "PLUGIN_MANAGER=$RUNNER_TEMP/plugin-manager.jar"; } >> "$GITHUB_ENV"
+
+      - name: Run the example
+        run: scripts/ci-examples/run.sh ${{ matrix.example }}

@@ -16,7 +16,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "format": { "enum": ["xlsx", "csv", "json", "html"], "default": "xlsx" },
+        "format": { "enum": ["xlsx", "csv", "json", "html", "junit", "codequality"], "default": "xlsx", "description": "junit: JUnit XML. codequality: GitLab Code Quality JSON." },
         "file": { "type": "string", "description": "Report path (relative to the config file)." },
         "location": { "type": "string", "description": "Folder for an auto-named report (relative to the config file)." }
       }

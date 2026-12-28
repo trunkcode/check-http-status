@@ -1,0 +1,43 @@
+# Check a website for broken links in Azure Pipelines.
+# Copy this into your azure-pipelines.yml and change SITE_URL.
+# The job fails if broken links (4xx, 5xx or errors) are found. They show up in
+# the run's Tests tab, and the Excel and HTML reports are published either way.
+# Azure container jobs need a glibc image, so this runs the Docker image from a
+# script step instead.
+trigger: none
+
+# Run it every night; remove this to run it only by hand.
+schedules:
+  - cron: '0 3 * * *'
+    displayName: Nightly link check
+    branches:
+      include: [ main ]
+    always: true
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  SITE_URL: https://www.example.com
+
+steps:
+  - script: |
+      mkdir -p reports
+      docker run --rm -v "$PWD/reports:/work" --user "$(id -u):$(id -g)" \
+        ghcr.io/trunkcode/check-http-status:latest \
+        crawl "$SITE_URL" --fail -o link-report.xlsx -o link-report.html -o link-report.xml
+    displayName: Check links
+
+  - task: PublishTestResults@2
+    displayName: Publish broken links
+    condition: always()
+    inputs:
+      testResultsFormat: JUnit
+      testResultsFiles: reports/link-report.xml
+      testRunTitle: Link check
+      failTaskOnMissingResultsFile: false
+
+  - publish: reports
+    artifact: link-report
+    displayName: Publish reports
+    condition: always()
