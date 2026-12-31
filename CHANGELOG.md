@@ -1,5 +1,17 @@
 # check-http-status changelog
 
+## 2.3.1 - Unreleased
+
+### Changed
+
+- `parse5` is now the only dependency (plus its own `entities`). It replaces `cheerio`, and Excel reports are written without `exceljs`. Installs are much smaller and large Excel reports are saved faster
+
+### Fixed
+
+- Security: clears the `npm audit` alerts for `cheerio`, `exceljs` and their dependencies in apps too, so the `overrides` suggested for 2.2.1 and 2.3.0 are no longer needed
+- Very deeply nested pages no longer overflow the call stack
+- Works on Node.js 18 again: new installs crashed because `cheerio` required Node.js 20
+
 ## 2.3.0 - Dec 28, 2026
 
 ### New
