@@ -138,7 +138,7 @@ docker run --rm -v "$PWD:/work" ghcr.io/trunkcode/check-http-status \
   crawl example.com -o report.xlsx -o report.html
 ```
 
-- **Tags:** `latest` and each version, such as `2.3.0`.
+- **Tags:** `latest` and each version, such as `2.3.1`.
 - **Arguments:** everything after the image name goes to `check-http-status`, so every option above works.
 - **Reports:** the working folder is `/work`. On Linux, add `--user "$(id -u):$(id -g)"` so the reports belong to you.
 - **Config file:** a `check-http-status.config.json` in the mounted folder is used, as on your own machine.
