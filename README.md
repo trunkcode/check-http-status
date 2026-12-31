@@ -177,6 +177,18 @@ check-links:
 Run it on a schedule to catch new broken links. GitHub users can use the
 [GitHub Action](https://github.com/trunkcode/check-http-status-action) instead.
 
+### AI tools (MCP server)
+
+[check-http-status-mcp](https://github.com/trunkcode/check-http-status-mcp) lets
+AI tools check links while they write or edit content, including on a local dev
+server. To add it to Claude Code (needs Node.js 20 or newer):
+
+```bash
+claude mcp add check-http-status -- npx -y check-http-status-mcp
+```
+
+Its README has the setup for other tools.
+
 ### Node.js
 
 ```js
