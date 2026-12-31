@@ -1,6 +1,6 @@
 # check-http-status changelog
 
-## 2.3.1 - Unreleased
+## 2.3.1 - Dec 31, 2026
 
 ### Changed
 
